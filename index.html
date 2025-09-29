@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>生日祝福动画</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #000;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    /* 祝福文字 */
+    #greeting {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: yellow;
+      font-size: 2em;
+      font-weight: bold;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    /* 背景星星 */
+    .star {
+      position: absolute;
+      width: 2px; height: 2px;
+      background: #fff;
+      border-radius: 50%;
+      animation: blink 1.5s infinite alternate;
+    }
+    @keyframes blink {
+      from { opacity: 0.3; }
+      to   { opacity: 1; }
+    }
+    /* 点击产生的星星 */
+    .star-click {
+      position: absolute;
+      width: 4px; height: 4px;
+      background: yellow;
+      border-radius: 50%;
+      opacity: 1;
+      animation: burst 0.6s forwards;
+    }
+    @keyframes burst {
+      to { transform: scale(4); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 红色烟花画布 -->
+  <canvas id="fireworks"></canvas>
+  <!-- 祝福文字 -->
+  <div id="greeting">邸泽田17岁生日快乐</div>
+
+  <script>
+    // 生成背景闪烁星星
+    (function() {
+      const starCount = 80;
+      for (let i = 0; i < starCount; i++) {
+        const s = document.createElement('span');
+        s.className = 'star';
+        // 随机位置
+        s.style.left = Math.random() * window.innerWidth + 'px';
+        s.style.top = Math.random() * window.innerHeight + 'px';
+        // 随机动画延迟，制造错开闪烁效果
+        s.style.animationDelay = Math.random() * 1.5 + 's';
+        document.body.appendChild(s);
+      }
+    })();
+
+    // 烟花效果 (Canvas 粒子)
+    const canvas = document.getElementById('fireworks');
+    const ctx = canvas.getContext('2d');
+    let cw = canvas.width = window.innerWidth;
+    let ch = canvas.height = window.innerHeight;
+    let particles = [];
+
+    // 随机数生成
+    function random(min, max) {
+      return min + Math.random() * (max - min);
+    }
+    // 创建单个粒子
+    function createParticle(x, y) {
+      const angle = random(0, Math.PI * 2);
+      const speed = random(1, 6);
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 60
+      });
+    }
+    // 烟花爆炸：多粒子同时生成
+    function explode(x, y) {
+      for (let i = 0; i < 80; i++) {
+        createParticle(x, y);
+      }
+    }
+    // 渲染动画帧
+    function animateFireworks() {
+      // 每帧填充半透明黑色，实现尾迹效果:contentReference[oaicite:11]{index=11}
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(0, 0, cw, ch);
+      // 更新并绘制所有粒子
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        // 简单重力
+        p.vy += 0.05;
+        // 绘制红色圆点
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+        ctx.fillStyle = 'red';
+        ctx.fill();
+        // 粒子寿命递减，寿命结束则移除
+        p.life--;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+      requestAnimationFrame(animateFireworks);
+    }
+    // 初始化：自动连续生成烟花
+    window.addEventListener('load', () => {
+      // 首先一朵烟花在屏幕中央
+      explode(cw / 2, ch / 2);
+      // 每秒随机地点爆炸一次
+      const interval = setInterval(() => {
+        explode(random(0, cw), random(0, ch * 0.5));
+      }, 1000);
+      // 持续5秒后停止产生新烟花，保持最后的效果状态
+      setTimeout(() => clearInterval(interval), 5000);
+      animateFireworks();
+    });
+    // 点击时产生星星爆炸效果
+    document.body.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      // 同样也让烟花爆炸在点击点
+      explode(x, y);
+      // 另外，用黄星点模拟额外的闪烁效果
+      for (let i = 0; i < 15; i++) {
+        const star = document.createElement('span');
+        star.className = 'star-click';
+        star.style.left = x + 'px';
+        star.style.top = y + 'px';
+        // 随机移动方向
+        const angle = random(0, Math.PI * 2);
+        const dist = random(20, 80);
+        // 通过 transform: translate 实现位移
+        star.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
+        document.body.appendChild(star);
+        // 动画结束后移除元素
+        setTimeout(() => { star.remove(); }, 600);
+      }
+    });
+    // 窗口大小变化时调整 Canvas 大小
+    window.addEventListener('resize', () => {
+      cw = canvas.width = window.innerWidth;
+      ch = canvas.height = window.innerHeight;
+    });
+  </script>
+</body>
+</html>
